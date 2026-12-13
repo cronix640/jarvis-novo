@@ -1,0 +1,107 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S.</title>
+
+<style>
+body {
+  background: #020914;
+  color: #00cfff;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  padding: 50px 15px;
+}
+h1 {
+  font-size: 38px;
+  text-shadow: 0 0 15px #00cfff;
+}
+button {
+  display: block;
+  margin: 20px auto;
+  padding: 18px;
+  width: 85%;
+  max-width: 300px;
+  background: #003d59;
+  color: white;
+  border: 1px solid #00cfff;
+  border-radius: 15px;
+  font-size: 17px;
+}
+#status, #resultado {
+  color: white;
+  margin-top: 25px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>J.A.R.V.I.S.</h1>
+<h3>SISTEMA DE ASSISTÊNCIA</h3>
+
+<button onclick="falarTeste()">TESTAR VOZ</button>
+<button onclick="ouvir()">🎤 FALAR COM JARVIS</button>
+
+<p id="status">Sistema aguardando...</p>
+<p id="resultado"></p>
+
+<script>
+function falar(texto) {
+  const voz = new SpeechSynthesisUtterance(texto);
+  voz.lang = "pt-BR";
+  voz.rate = 0.9;
+  voz.pitch = 0.8;
+  speechSynthesis.speak(voz);
+}
+
+function falarTeste() {
+  falar("Olá, senhor. Aqui é o JARVIS. Estou pronto.");
+}
+
+function ouvir() {
+  const Reconhecimento =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!Reconhecimento) {
+    document.getElementById("status").innerText =
+      "Reconhecimento de voz não disponível.";
+    return;
+  }
+
+  const reconhecimento = new Reconhecimento();
+  reconhecimento.lang = "pt-BR";
+  reconhecimento.continuous = false;
+  reconhecimento.interimResults = false;
+
+  document.getElementById("status").innerText =
+    "Estou ouvindo, senhor...";
+
+  reconhecimento.onresult = function(event) {
+    const frase = event.results[0][0].transcript;
+
+    document.getElementById("resultado").innerText =
+      "Você disse: " + frase;
+
+    falar("Entendido, senhor. Você disse: " + frase);
+  };
+
+  reconhecimento.onerror = function(event) {
+    document.getElementById("status").innerText =
+      "Erro no microfone: " + event.error;
+  };
+
+  reconhecimento.onend = function() {
+    document.getElementById("status").innerText =
+      "Escuta encerrada.";
+  };
+
+  reconhecimento.start();
+}
+</script>
+
+</body>
+</html>
