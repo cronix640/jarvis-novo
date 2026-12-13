@@ -49,16 +49,60 @@ button {
 <p id="resultado"></p>
 
 <script>
+const WORKER_URL =
+"https://wild-brook-565f.euripedemardoquel.workers.dev";
+
 function falar(texto) {
+  speechSynthesis.cancel();
+
   const voz = new SpeechSynthesisUtterance(texto);
   voz.lang = "pt-BR";
   voz.rate = 0.9;
   voz.pitch = 0.8;
+
   speechSynthesis.speak(voz);
 }
 
 function falarTeste() {
   falar("Olá, senhor. Aqui é o JARVIS. Estou pronto.");
+}
+
+async function perguntarGemini(frase) {
+  const status = document.getElementById("status");
+
+  status.innerText = "Pensando, senhor...";
+
+  try {
+    const resposta = await fetch(WORKER_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: frase
+      })
+    });
+
+    const dados = await resposta.json();
+
+    if (!resposta.ok) {
+      throw new Error(dados.error || "Erro na conexão.");
+    }
+
+    const texto = dados.reply || "Não consegui responder.";
+
+    document.getElementById("resultado").innerText =
+      "JARVIS: " + texto;
+
+    status.innerText = "Resposta recebida, senhor.";
+
+    falar(texto);
+
+  } catch (erro) {
+    status.innerText = "Erro ao conectar com o JARVIS.";
+    document.getElementById("resultado").innerText =
+      erro.message;
+  }
 }
 
 function ouvir() {
@@ -68,11 +112,12 @@ function ouvir() {
 
   if (!Reconhecimento) {
     document.getElementById("status").innerText =
-      "Reconhecimento de voz não disponível.";
+      "Reconhecimento de voz não disponível neste navegador.";
     return;
   }
 
   const reconhecimento = new Reconhecimento();
+
   reconhecimento.lang = "pt-BR";
   reconhecimento.continuous = false;
   reconhecimento.interimResults = false;
@@ -86,17 +131,12 @@ function ouvir() {
     document.getElementById("resultado").innerText =
       "Você disse: " + frase;
 
-    falar("Entendido, senhor. Você disse: " + frase);
+    perguntarGemini(frase);
   };
 
   reconhecimento.onerror = function(event) {
     document.getElementById("status").innerText =
       "Erro no microfone: " + event.error;
-  };
-
-  reconhecimento.onend = function() {
-    document.getElementById("status").innerText =
-      "Escuta encerrada.";
   };
 
   reconhecimento.start();
@@ -105,3 +145,4 @@ function ouvir() {
 
 </body>
 </html>
+
