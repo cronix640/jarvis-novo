@@ -7,9 +7,7 @@
 <title>J.A.R.V.I.S. - Sistema Central</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -36,7 +34,6 @@ h1 {
   font-size: 30px;
   margin: 20px;
   color: white;
-  text-shadow: 0 0 12px #00cfff;
 }
 
 .nucleo {
@@ -56,20 +53,11 @@ h1 {
 .nucleo span {
   font-size: 28px;
   font-weight: bold;
-  text-shadow: 0 0 15px #00cfff;
 }
 
 @keyframes pulsar {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow: 0 0 15px #00cfff,
-                inset 0 0 15px #007ca8;
-  }
-  50% {
-    transform: scale(1.06);
-    box-shadow: 0 0 35px #00cfff,
-                inset 0 0 30px #007ca8;
-  }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
 }
 
 .indicadores {
@@ -102,10 +90,6 @@ button {
   font-size: 17px;
 }
 
-button:active {
-  background: #007ca8;
-}
-
 #status, #resultado {
   color: white;
   margin-top: 20px;
@@ -115,12 +99,6 @@ button:active {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.5;
-}
-
-.rodape {
-  margin-top: 35px;
-  color: #508ca8;
-  font-size: 12px;
 }
 </style>
 </head>
@@ -141,28 +119,24 @@ button:active {
     <div>INTELIGÊNCIA</div>
     <strong>ONLINE</strong>
   </div>
-
   <div class="indicador">
     <div>MEMÓRIA</div>
     <strong>ATIVA</strong>
   </div>
-
   <div class="indicador">
     <div>VOZ</div>
-    <strong>PRONTA</strong>
+    <strong id="vozStatus">PRONTA</strong>
   </div>
 </div>
 
 <button onclick="falarTeste()">🔊 TESTAR VOZ</button>
-<button onclick="ouvir()">🎤 FALAR COM JARVIS</button>
+<button onclick="ativarEscuta()">🎤 ATIVAR PALAVRA JARVIS</button>
+<button onclick="pararEscuta()">⏹ DESATIVAR MICROFONE</button>
+<button onclick="ouvir()">💬 FALAR MANUALMENTE</button>
 <button onclick="limparMemoria()">🧠 LIMPAR MEMÓRIA</button>
 
 <p id="status">Sistemas aguardando, senhor.</p>
 <p id="resultado"></p>
-
-<div class="rodape">
-  J.A.R.V.I.S. — SISTEMA PESSOAL
-</div>
 
 <script>
 const WORKER_URL =
@@ -177,6 +151,10 @@ try {
 } catch {
   historico = [];
 }
+
+let reconhecimento = null;
+let escutaAtiva = false;
+let ocupado = false;
 
 function atualizarRelogio() {
   document.getElementById("relogio").innerText =
@@ -205,7 +183,7 @@ function falar(texto) {
 }
 
 function falarTeste() {
-  falar("Olá, senhor. Todos os sistemas estão operacionais.");
+  falar("Olá, senhor. Sistema de voz operacional.");
 }
 
 function executarComando(frase) {
@@ -221,9 +199,6 @@ function executarComando(frase) {
 
   for (const app of aplicativos) {
     if (app.nomes.some(nome => comando.includes("abrir " + nome))) {
-      document.getElementById("status").innerText =
-        "Executando comando, senhor...";
-
       falar("Abrindo o serviço solicitado, senhor.");
       window.open(app.url, "_blank");
       return true;
@@ -236,8 +211,9 @@ function executarComando(frase) {
 async function perguntarGemini(frase) {
   if (executarComando(frase)) return;
 
-  const status = document.getElementById("status");
-  status.innerText = "Processando solicitação...";
+  ocupado = true;
+  document.getElementById("status").innerText =
+    "Processando solicitação, senhor...";
 
   historico.push({ role: "user", text: frase });
   historico = historico.slice(-20);
@@ -270,20 +246,23 @@ async function perguntarGemini(frase) {
     document.getElementById("resultado").innerText =
       "JARVIS: " + texto;
 
-    status.innerText = "Sistemas operacionais, senhor.";
+    document.getElementById("status").innerText =
+      "Resposta recebida, senhor.";
+
     falar(texto);
 
   } catch (erro) {
     historico.pop();
     salvarMemoria();
 
-    status.innerText = "Erro de conexão.";
-    document.getElementById("resultado").innerText =
-      erro.message;
+    document.getElementById("status").innerText =
+      "Erro de conexão: " + erro.message;
+  } finally {
+    ocupado = false;
   }
 }
 
-function ouvir() {
+function criarReconhecimento() {
   const Reconhecimento =
     window.SpeechRecognition ||
     window.webkitSpeechRecognition;
@@ -291,33 +270,106 @@ function ouvir() {
   if (!Reconhecimento) {
     document.getElementById("status").innerText =
       "Reconhecimento de voz indisponível.";
-    return;
+    return null;
   }
 
-  const reconhecimento = new Reconhecimento();
+  const r = new Reconhecimento();
+  r.lang = "pt-BR";
+  r.continuous = false;
+  r.interimResults = false;
+  return r;
+}
 
-  reconhecimento.lang = "pt-BR";
-  reconhecimento.continuous = false;
-  reconhecimento.interimResults = false;
+function ativarEscuta() {
+  reconhecimento = criarReconhecimento();
+
+  if (!reconhecimento) return;
+
+  escutaAtiva = true;
+  escutarPalavra();
+}
+
+function escutarPalavra() {
+  if (!escutaAtiva || ocupado) return;
+
+  reconhecimento = criarReconhecimento();
+  if (!reconhecimento) return;
+
+  reconhecimento.onstart = function() {
+    document.getElementById("status").innerText =
+      "Estou aguardando a palavra JARVIS, senhor...";
+    document.getElementById("vozStatus").innerText =
+      "OUVINDO";
+  };
+
+  reconhecimento.onresult = function(event) {
+    const frase = event.results[0][0].transcript
+      .toLowerCase().trim();
+
+    if (frase.includes("jarvis")) {
+      const pedido = frase.replace(/jarvis/g, "").trim();
+
+      if (pedido) {
+        perguntarGemini(pedido);
+      } else {
+        falar("Às suas ordens, senhor.");
+        document.getElementById("status").innerText =
+          "Pode falar, senhor.";
+      }
+    }
+  };
+
+  reconhecimento.onerror = function() {
+    document.getElementById("vozStatus").innerText =
+      "PRONTA";
+  };
+
+  reconhecimento.onend = function() {
+    if (escutaAtiva && !ocupado) {
+      setTimeout(escutarPalavra, 500);
+    }
+  };
+
+  try {
+    reconhecimento.start();
+  } catch (erro) {
+    document.getElementById("status").innerText =
+      "Toque novamente para ativar o microfone.";
+  }
+}
+
+function pararEscuta() {
+  escutaAtiva = false;
+
+  if (reconhecimento) {
+    reconhecimento.onend = null;
+    reconhecimento.stop();
+  }
+
+  document.getElementById("vozStatus").innerText =
+    "DESLIGADA";
+
+  document.getElementById("status").innerText =
+    "Microfone desativado, senhor.";
+}
+
+function ouvir() {
+  const r = criarReconhecimento();
+  if (!r) return;
 
   document.getElementById("status").innerText =
     "Estou ouvindo, senhor...";
 
-  reconhecimento.onresult = function(event) {
-    const frase = event.results[0][0].transcript;
-
-    document.getElementById("resultado").innerText =
-      "Você disse: " + frase;
-
-    perguntarGemini(frase);
+  r.onresult = function(event) {
+    perguntarGemini(event.results[0][0].transcript);
   };
 
-  reconhecimento.onerror = function(event) {
+  r.onerror = function(event) {
     document.getElementById("status").innerText =
       "Erro no microfone: " + event.error;
   };
 
-  reconhecimento.start();
+  r.start();
 }
 
 function limparMemoria() {
