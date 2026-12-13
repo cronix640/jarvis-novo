@@ -86,10 +86,57 @@ function falar(texto) {
 }
 
 function falarTeste() {
-  falar("Olá, senhor. Memória do sistema carregada.");
+  falar("Olá, senhor. Sistemas operacionais.");
+}
+
+function executarComando(frase) {
+  const comando = frase.toLowerCase();
+
+  const aplicativos = [
+    {
+      nomes: ["youtube"],
+      url: "https://www.youtube.com/"
+    },
+    {
+      nomes: ["whatsapp", "whats"],
+      url: "https://wa.me/"
+    },
+    {
+      nomes: ["google", "navegador", "internet"],
+      url: "https://www.google.com/"
+    },
+    {
+      nomes: ["gmail", "email", "e-mail"],
+      url: "https://mail.google.com/"
+    },
+    {
+      nomes: ["mapas", "google maps"],
+      url: "https://www.google.com/maps/"
+    }
+  ];
+
+  for (const app of aplicativos) {
+    if (
+      app.nomes.some(nome =>
+        comando.includes("abrir " + nome)
+      )
+    ) {
+      falar("Abrindo o aplicativo solicitado, senhor.");
+
+      window.open(app.url, "_blank");
+
+      return true;
+    }
+  }
+
+  return false;
 }
 
 async function perguntarGemini(frase) {
+  if (executarComando(frase)) {
+    return;
+  }
+
   const status = document.getElementById("status");
 
   status.innerText = "Pensando, senhor...";
@@ -134,7 +181,7 @@ async function perguntarGemini(frase) {
     document.getElementById("resultado").innerText =
       "JARVIS: " + texto;
 
-    status.innerText = "Memória atualizada, senhor.";
+    status.innerText = "Pronto, senhor.";
 
     falar(texto);
 
