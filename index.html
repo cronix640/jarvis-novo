@@ -12,7 +12,7 @@ body {
   color: #00cfff;
   font-family: Arial, sans-serif;
   text-align: center;
-  padding: 50px 15px;
+  padding: 35px 15px;
 }
 h1 {
   font-size: 38px;
@@ -20,7 +20,7 @@ h1 {
 }
 button {
   display: block;
-  margin: 20px auto;
+  margin: 15px auto;
   padding: 18px;
   width: 85%;
   max-width: 300px;
@@ -32,7 +32,11 @@ button {
 }
 #status, #resultado {
   color: white;
-  margin-top: 25px;
+  margin-top: 20px;
+}
+#resultado {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 </style>
 </head>
@@ -44,6 +48,7 @@ button {
 
 <button onclick="falarTeste()">TESTAR VOZ</button>
 <button onclick="ouvir()">🎤 FALAR COM JARVIS</button>
+<button onclick="limparMemoria()">LIMPAR MEMÓRIA</button>
 
 <p id="status">Sistema aguardando...</p>
 <p id="resultado"></p>
@@ -51,6 +56,23 @@ button {
 <script>
 const WORKER_URL =
 "https://wild-brook-565f.euripedemardoquel.workers.dev";
+
+let historico = [];
+
+try {
+  historico = JSON.parse(
+    localStorage.getItem("jarvis_memoria") || "[]"
+  );
+} catch {
+  historico = [];
+}
+
+function salvarMemoria() {
+  localStorage.setItem(
+    "jarvis_memoria",
+    JSON.stringify(historico)
+  );
+}
 
 function falar(texto) {
   speechSynthesis.cancel();
@@ -64,13 +86,21 @@ function falar(texto) {
 }
 
 function falarTeste() {
-  falar("Olá, senhor. Aqui é o JARVIS. Estou pronto.");
+  falar("Olá, senhor. Memória do sistema carregada.");
 }
 
 async function perguntarGemini(frase) {
   const status = document.getElementById("status");
 
   status.innerText = "Pensando, senhor...";
+
+  historico.push({
+    role: "user",
+    text: frase
+  });
+
+  historico = historico.slice(-20);
+  salvarMemoria();
 
   try {
     const resposta = await fetch(WORKER_URL, {
@@ -79,7 +109,8 @@ async function perguntarGemini(frase) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        message: frase
+        message: frase,
+        history: historico
       })
     });
 
@@ -89,16 +120,28 @@ async function perguntarGemini(frase) {
       throw new Error(dados.error || "Erro na conexão.");
     }
 
-    const texto = dados.reply || "Não consegui responder.";
+    const texto = dados.reply ||
+      "Não consegui responder.";
+
+    historico.push({
+      role: "assistant",
+      text: texto
+    });
+
+    historico = historico.slice(-20);
+    salvarMemoria();
 
     document.getElementById("resultado").innerText =
       "JARVIS: " + texto;
 
-    status.innerText = "Resposta recebida, senhor.";
+    status.innerText = "Memória atualizada, senhor.";
 
     falar(texto);
 
   } catch (erro) {
+    historico.pop();
+    salvarMemoria();
+
     status.innerText = "Erro ao conectar com o JARVIS.";
     document.getElementById("resultado").innerText =
       erro.message;
@@ -112,7 +155,7 @@ function ouvir() {
 
   if (!Reconhecimento) {
     document.getElementById("status").innerText =
-      "Reconhecimento de voz não disponível neste navegador.";
+      "Reconhecimento de voz não disponível.";
     return;
   }
 
@@ -141,8 +184,16 @@ function ouvir() {
 
   reconhecimento.start();
 }
+
+function limparMemoria() {
+  historico = [];
+  salvarMemoria();
+
+  document.getElementById("resultado").innerText = "";
+  document.getElementById("status").innerText =
+    "Memória apagada, senhor.";
+}
 </script>
 
 </body>
 </html>
-
